@@ -388,6 +388,41 @@ textarea.reflex:focus{border-color:var(--enlace);outline:none}
   .sensor small{font-size:.52rem;letter-spacing:0}
   .sensor b{font-size:.76rem}
 }
+/* ===== Aparecer al desplazar ===== */
+.rv{opacity:0;translate:0 26px;transition:opacity .6s ease,translate .6s cubic-bezier(.2,.7,.2,1)}
+.rv.arriba{translate:0 -26px}
+.rv.en{opacity:1;translate:none;transition-delay:var(--rd,0s)}
+@media (prefers-reduced-motion: reduce){.rv{opacity:1!important;translate:none!important}}
+/* ===== Paneles y tarjetas que se contraen ===== */
+.plegable{position:relative}
+.plegar{position:absolute;top:5px;right:5px;z-index:8;width:24px;height:24px;padding:0;border-radius:6px;border:1px solid var(--linea);background:var(--bg);color:var(--muted);font:900 .8rem/1 var(--sans);cursor:pointer;display:grid;place-items:center;opacity:.9}
+.plegar:hover{opacity:1;color:var(--fg);border-color:var(--enlace)}
+.tira{display:none;width:100%;height:100%;border:0;background:var(--base);color:var(--fg);cursor:pointer;flex-direction:column;align-items:center;gap:10px;padding:10px 0;font:800 .78rem var(--sans)}
+.tira::before{content:"▸";font-size:.9rem;color:var(--enlace)}
+.tira span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
+.tira:hover{background:var(--sup)}
+.plegable.plegado{overflow:hidden;padding:0!important;min-width:0;border-right:1px solid var(--linea)}
+.plegable.plegado>:not(.tira){display:none!important}
+.plegable.plegado>.tira{display:flex}
+.consigna.plegable>.plegar+*{margin-right:24px}
+.tabs-salidas,.pestanas{padding-right:36px!important}
+.sim-bar{padding-right:36px!important}
+.sim-col.sin-sens .sensores{display:none}
+.tarjeta.tplegable{position:relative}
+.tarjeta.tplegable>.tcab{padding-right:38px}
+.tpl{position:absolute;top:12px;right:12px;width:30px;height:30px;padding:0;border-radius:999px;border:2px solid var(--linea);background:var(--bg);color:var(--fg);font:900 .9rem/1 var(--sans);cursor:pointer;display:grid;place-items:center}
+.tpl:hover{border-color:var(--enlace)}
+.tpl::before{content:"▾"}
+.tarjeta.tplegado .tpl::before{content:"▸"}
+.tarjeta.tplegado>:not(.tcab):not(.tpl){display:none!important}
+.tarjeta.tplegado>.tcab{cursor:pointer}
+/* Zoom de los bloques */
+.zoom-blk{position:absolute;right:20px;bottom:20px;z-index:7;display:flex;align-items:center;gap:3px;background:var(--bg);border:2px solid var(--linea);border-radius:999px;padding:1px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.zoom-blk button{border:0;background:none;color:var(--fg);font:900 1rem/1 var(--sans);width:28px;height:26px;border-radius:999px;cursor:pointer;padding:0}
+.zoom-blk button.aj{width:auto;padding:0 9px;font-size:.7rem;font-weight:800}
+.zoom-blk button:hover{background:var(--sup)}
+.zoom-blk span{font-size:.68rem;font-weight:800;min-width:36px;text-align:center;font-variant-numeric:tabular-nums;color:var(--muted)}
+@media (max-width:900px){.tira{flex-direction:row;padding:9px 12px;height:auto}.tira span{writing-mode:horizontal-tb;transform:none}.tira::before{content:"▾"}.plegable.plegado{height:auto!important;flex:none!important;border-right:0;border-bottom:1px solid var(--linea)}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 <header class="top">
@@ -1004,12 +1039,13 @@ function irA(pid, act) {
     $('#hoja').innerHTML = pid === 'inicio' ? htmlInicio() : (LECTURAS[pid]() + pieNav(pid));
     pintarIconos($('#hoja'));
     POST[pid]?.();
+    mejorarHoja(pid);
     $('#vista-lectura').scrollTop = 0; window.scrollTo(0, 0);
     pararLoop();
     $('#hoja h1, #hoja h2')?.setAttribute('tabindex', '-1');
   } else {
     $('#vista-lectura').hidden = true; $('#vista-sim').hidden = false;
-    abrirActividad(act);
+    abrirActividad(act); aplicarPliegues();
   }
 }
 function pieNav(pid) {
@@ -1409,12 +1445,13 @@ function initBlockly() {
     { type: 'log_y_o', message0: '%1 %2 %3', args0: [{ type: 'input_value', name: 'A', check: 'Boolean' }, { type: 'field_dropdown', name: 'OP', options: [['y', 'Y'], ['o', 'O']] }, { type: 'input_value', name: 'B', check: 'Boolean' }], inputsInline: true, output: 'Boolean', colour: '#59C059', tooltip: '«y»: las dos tienen que ser verdaderas. «o»: alcanza con una.' },
     { type: 'log_no', message0: 'no %1', args0: [{ type: 'input_value', name: 'A', check: 'Boolean' }], output: 'Boolean', colour: '#59C059', tooltip: 'Da vuelta la condición: lo verdadero pasa a falso.' }
   ]);
-  ws = Blockly.inject('blockly', { toolbox: cajaBloques('todo'), renderer: 'zelos', theme: temaBlockly(), trashcan: false, zoom: { controls: false, wheel: true, startScale: 0.8, maxScale: 1.6, minScale: 0.4 }, move: { scrollbars: true, drag: true, wheel: false }, grid: { spacing: 24, length: 2, colour: 'rgba(120,130,140,.35)', snap: true } });
+  ws = Blockly.inject('blockly', { toolbox: cajaBloques('todo'), renderer: 'zelos', theme: temaBlockly(), trashcan: false, zoom: { controls: false, wheel: true, startScale: S.zoom || 0.8, maxScale: 1.6, minScale: 0.4 }, move: { scrollbars: true, drag: true, wheel: false }, grid: { spacing: 24, length: 2, colour: 'rgba(120,130,140,.35)', snap: true } });
   ws.addChangeListener(e => {
     if (e.isUiEvent || cargando || !actActual) return;
     clearTimeout(ws._t); ws._t = setTimeout(() => { if (!actActual) return; try { S.programas[actActual] = Blockly.serialization.workspaces.save(ws); guardar(); } catch (er) { } }, 300);
   });
   new ResizeObserver(() => Blockly.svgResize(ws)).observe($('.blk-wrap'));
+  prepararZoom();
   return true;
 }
 const UNI = { CM: 'cm', ROT: 'rotaciones', GRA: 'grados', SEG: 'segundos' };
@@ -2158,7 +2195,109 @@ $('#sel-ritmo').onchange = e => { ritmo = Number(e.target.value) || 1; };
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (!S.tema && ws) ws.setTheme(temaBlockly()); });
 window.addEventListener('beforeunload', guardar);
 
-pintarIconos(); aplicarPreferencias();
+/* ---------- Aparecer al desplazar: lo que entra aparece con movimiento y lo que sale se desvanece ---------- */
+let obsRv = null, rvUltimo = null;
+function contenedorScroll(el) {
+  while (el && el !== document.body && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+  return el && el !== document.body ? el : null;
+}
+/* Si al girar la pantalla cambia quién se desplaza (panel o página), se vuelve a observar. */
+window.addEventListener('resize', () => { clearTimeout(revelar.t); revelar.t = setTimeout(() => { if (rvUltimo && contenedorScroll(rvUltimo[0]) !== rvUltimo[3]) revelar(...rvUltimo.slice(0, 3)); }, 250); });
+function revelar(raiz, contenedores, tarjetas) {
+  if (obsRv) obsRv.disconnect();
+  if (!raiz) return;
+  const els = [];
+  const marcar = (c, prof) => [...c.children].forEach((h, i) => {
+    if (h.matches('button, summary + button, .tpl, .plegar, .tira, script, style, canvas')) return;
+    if (prof < 4 && h.matches(contenedores)) { marcar(h, prof + 1); return; }
+    h.classList.add('rv'); h.style.setProperty('--rd', (i % 6) * 70 + 'ms'); els.push(h);
+    if (prof < 4 && tarjetas && h.matches(tarjetas)) marcar(h, prof + 1);
+  });
+  marcar(raiz, 0);
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) { els.forEach(e => e.classList.add('en')); return; }
+  const sc = contenedorScroll(raiz); rvUltimo = [raiz, contenedores, tarjetas, sc];
+  obsRv = new IntersectionObserver(ents => ents.forEach(en => {
+    const e = en.target;
+    if (en.isIntersecting) { e.classList.remove('arriba'); e.classList.add('en'); }
+    else { e.classList.remove('en'); e.classList.toggle('arriba', !!en.rootBounds && en.boundingClientRect.top < en.rootBounds.top); }
+  }), { root: sc, rootMargin: '-9% 0px -7% 0px', threshold: 0 });
+  els.forEach(e => obsRv.observe(e));
+}
+/* ---------- Paneles que se contraen, tarjetas plegables y zoom de los bloques ---------- */
+if (!S.plegados || typeof S.plegados !== 'object') S.plegados = {};
+const PANELES = [['consigna', '.consigna', 'Consigna'], ['bloques', '.blk-wrap', 'Bloques'], ['sim', '.sim-col', 'Simulación']];
+function aplicarPliegues() {
+  const v = $('#vista-sim'), movil = innerWidth <= 900, chico = innerWidth <= 1180, comp = v.classList.contains('comp');
+  const ps = PANELES.map(([k, s]) => [k, $(s, v)]), pl = k => !!S.plegados[k];
+  ps.forEach(([k, p]) => { p.classList.toggle('plegado', pl(k)); p.querySelector(':scope > .plegar')?.setAttribute('aria-expanded', !pl(k)); });
+  v.style.gridTemplateColumns = '';
+  if (!movil && ps.some(([k]) => pl(k))) {
+    const base = [comp || chico ? '230px' : '290px', 'minmax(0,1fr)', chico ? 'minmax(0,1fr)' : comp ? 'minmax(0,1.1fr)' : 'minmax(0,1.15fr)'];
+    let tr = ps.map(([k], i) => pl(k) ? '34px' : base[i]);
+    if (!tr.some((t, i) => !pl(ps[i][0]) && t.includes('fr'))) tr = tr.map((t, i) => pl(ps[i][0]) ? t : 'minmax(0,1fr)');
+    v.style.gridTemplateColumns = tr.join(' ');
+  }
+  $('.sim-col').classList.toggle('sin-sens', pl('sens'));
+  $('#b-sens')?.setAttribute('aria-pressed', !pl('sens'));
+  if (ws) setTimeout(() => Blockly.svgResize(ws), 0);
+}
+function plegar(k, valor) {
+  if (valor && PANELES.every(([o]) => o === k || S.plegados[o])) { toast('Deja al menos un panel abierto.'); return; }
+  S.plegados[k] = valor; guardar(); aplicarPliegues();
+}
+function prepararPliegues() {
+  /* La consigna se vuelve a dibujar con cada actividad: los botones se reponen solos. */
+  const poner = () => PANELES.forEach(([k, s, t]) => {
+    const p = $(s); p.classList.add('plegable');
+    if (!p.querySelector(':scope > .plegar')) p.insertAdjacentHTML('afterbegin', `<button class="plegar" data-plegar="${k}" title="Contraer: ${t}" aria-label="Contraer ${t}" aria-expanded="${!S.plegados[k]}">⇤</button>`);
+    if (!p.querySelector(':scope > .tira')) p.insertAdjacentHTML('beforeend', `<button class="tira" data-desplegar="${k}" title="Mostrar: ${t}"><span>${t}</span></button>`);
+  });
+  poner();
+  PANELES.forEach(([, s]) => new MutationObserver(poner).observe($(s), { childList: true }));
+  $('.camaras').insertAdjacentHTML('beforeend', '<button class="cam" id="b-sens" title="Mostrar u ocultar el panel de sensores">📊 Sensores</button>');
+  $('#b-sens').onclick = () => { S.plegados.sens = !S.plegados.sens; guardar(); aplicarPliegues(); };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('[data-plegar]'), b = e.target.closest('[data-desplegar]'), z = e.target.closest('[data-zoom]');
+    if (a) plegar(a.dataset.plegar, true);
+    if (b) plegar(b.dataset.desplegar, false);
+    if (z) zoomBloques(+z.dataset.zoom);
+    const tb = e.target.closest('.tpl'), tc = e.target.closest('.tarjeta.tplegado > .tcab');
+    const tj = (tb || tc)?.closest('.tarjeta');
+    if (tj) { const pl = !tj.classList.contains('tplegado'); tj.classList.toggle('tplegado', pl); S.plegados[tj.dataset.tk] = pl; guardar(); tj.querySelector('.tpl').setAttribute('aria-expanded', !pl); }
+  });
+  window.addEventListener('resize', aplicarPliegues);
+  aplicarPliegues();
+}
+/* Cada tarjeta de la lectura que tiene título se puede contraer. */
+function tarjetasPlegables(pid) {
+  $$('#hoja > .tarjeta, #hoja > * > .tarjeta').forEach((t, i) => {
+    const c = t.firstElementChild;
+    if (!c || !c.matches('.cabeza, h2, h3, .hero')) return;
+    const k = 't:' + pid + ':' + i; t.dataset.tk = k;
+    t.classList.add('tplegable'); c.classList.add('tcab');
+    t.classList.toggle('tplegado', !!S.plegados[k]);
+    t.insertAdjacentHTML('beforeend', `<button class="tpl" aria-expanded="${!S.plegados[k]}" title="Contraer o mostrar esta parte" aria-label="Contraer o mostrar esta parte"></button>`);
+  });
+}
+function mejorarHoja(pid) {
+  tarjetasPlegables(pid);
+  revelar($('#hoja'), '.trio,.camino,.conceptos,.mosaico,.modulos,.desafios,.esquemas,.formulas,.tarjetas,.check,.par,.videos,.podio,.lado,.rol-top,.gc,.resumen', '.tarjeta');
+}
+let tZoom;
+function mostrarZoom() { if (!ws) return; const z = $('#z-pct'); if (z) z.textContent = Math.round(ws.scale * 100) + ' %'; clearTimeout(tZoom); tZoom = setTimeout(() => { S.zoom = Math.round(ws.scale * 100) / 100; guardar(); }, 500); }
+function zoomBloques(k) {
+  if (!ws) return;
+  if (k === 0) { ws.setScale(0.8); const tb = ws.getTopBlocks(true)[0]; if (tb) { const xy = tb.getRelativeToSurfaceXY(), sc = ws.scale; ws.scroll(-(xy.x * sc) + 16, -(xy.y * sc) + 16); } else ws.scrollCenter(); }
+  else ws.zoomCenter(k);
+  mostrarZoom();
+}
+function prepararZoom() {
+  $('.blk-wrap').insertAdjacentHTML('beforeend', `<div class="zoom-blk" role="group" aria-label="Tamaño de los bloques"><button data-zoom="-1" aria-label="Achicar los bloques" title="Achicar">−</button><span id="z-pct">80 %</span><button data-zoom="1" aria-label="Agrandar los bloques" title="Agrandar">+</button><button data-zoom="0" class="aj" title="Volver al tamaño normal">Ajustar</button></div>`);
+  ws.addChangeListener(ev => { if (ev.type === Blockly.Events.VIEWPORT_CHANGE) mostrarZoom(); });
+  mostrarZoom();
+}
+
+pintarIconos(); aplicarPreferencias(); prepararPliegues();
 irA(S.pagina === 'inicio' || PAGINAS.some(p => p.id === S.pagina) ? S.pagina : 'inicio');
 </script>
 
