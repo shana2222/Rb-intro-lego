@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700;800;900&family=JetBrains+Mono:wght@400;700&display=swap">
 <style>
-/* Curso Robótica: amarillo Ceibal + colores de ladrillo. Cada pantalla = una idea. Botones con forma de ladrillo. */
+/* Curso Robótica: amarillo + colores de ladrillo. Cada pantalla = una idea. Botones con forma de ladrillo. */
 :root{
   --primario:#FFC800; --primario-osc:#05428F; --primario-claro:#FFE27A; --primario-tinte:#FFF6D1;
   --rojo:#E2203F; --azul:#05428F; --verde:#30A936; --celeste:#86CEE0; --naranja:#F39219;
@@ -59,7 +59,6 @@ button.brick[disabled]{opacity:.45;cursor:not-allowed}
 
 /* ===== Cabecera ===== */
 .top{display:flex;align-items:center;gap:12px;padding:4px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--linea);background:var(--bg)}
-.logo-ceibal{height:24px;width:auto;color:var(--fg);flex:none}
 .marca{font-weight:900;font-size:1rem;line-height:1.1;display:flex;flex-direction:column}
 .marca span{font-size:.68rem;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 .top .acciones{margin-left:auto;display:flex;gap:4px;align-items:center}
@@ -254,7 +253,6 @@ textarea.reflex:focus{border-color:var(--enlace);outline:none}
 .mosaico .cifra{font-size:2.1rem;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
 .mosaico small{font-size:.8rem;font-weight:700}
 .cierre{padding:30px 24px 34px;display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;text-align:center}
-.cierre .logo-ceibal{height:40px;color:#1D1D1B;--logo-hoja:#1D1D1B}
 .cierre b{font-size:clamp(1.6rem,4vw,2.3rem);font-weight:900}
 
 /* ===== Simulador ===== */
@@ -433,7 +431,7 @@ textarea.reflex:focus{border-color:var(--enlace);outline:none}
 </style>
 <header class="top">
   <span class="prueba" title="Recurso en validación: todavía no es la versión oficial">Versión en prueba</span>
-  <div class="marca">Rover Iris · SPIKE<span>ShanUKI · Robótica · ANEP Ceibal</span></div>
+  <div class="marca">Rover Iris · SPIKE<span>ShanUKI · Robótica</span></div>
   <div class="acciones">
     <button class="icono-btn" id="b-menos" aria-label="Achicar la letra">A−</button>
     <button class="icono-btn" id="b-mas" aria-label="Agrandar la letra">A+</button>
@@ -532,7 +530,7 @@ const ICON = {
 function pintarIconos(raiz = document) { $$('[data-i]', raiz).forEach(e => { if (!e.dataset.pintado) { e.innerHTML = ICON[e.dataset.i] || ''; e.dataset.pintado = 1; } }); }
 
 /* ---------- Estado y bitácora ---------- */
-const CLAVE = 'shanuki_ceibal_spike_iris_v1';
+const CLAVE = 'shanuki_spike_iris_v1';
 const S = { programas: {}, resultados: {}, respuestas: {}, reflexiones: {}, visitadas: [], nombre: '', grupo: '', fs: 16, tema: null, pagina: 'inicio', explorado: false, guiaVista: false, variante: {}, fallos: {}, planes: {}, convertido: {} };
 try { Object.assign(S, JSON.parse(localStorage.getItem(CLAVE)) || {}); } catch (e) { }
 function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch (e) { } }
@@ -1368,7 +1366,7 @@ const LECTURAS = {
       <li><a href="https://education.lego.com/en-us/lego-league/program-update/" target="_blank" rel="noopener" style="color:var(--enlace)">LEGO Education · LEGO League</a>.</li>
       <li><a href="https://www.firstinspires.org/programs/fll/game-and-season" target="_blank" rel="noopener" style="color:var(--enlace)">FIRST LEGO League · temporada BIOGLOW</a>.</li>
       <li>Herramientas: Three.js, Blockly, jsPDF y html2canvas (software libre).</li>
-      <li>Adaptación al español, diseño y corrección automática: ShanUKI · Ceibal.</li></ul>
+      <li>Adaptación al español, diseño y corrección automática: ShanUKI.</li></ul>
       <p class="nota-chica">LEGO, SPIKE y FIRST son marcas de sus dueños. Este recurso educativo no está afiliado a ellas.</p></div></details>
     <div class="brick c-am cierre"><b>¡Misión cumplida!</b></div>`;
   }
@@ -2175,7 +2173,7 @@ function armarPaginasPdf() {
     const lineas = ev.split('\n'); for (let i = 0; i < lineas.length; i += 40) { const trozo = lineas.slice(i, i + 40); B.push({ h: 36 + trozo.length * 15.5, html: `<div><b>${esc(NOMBRE[id])}${i ? ' (cont.)' : ''}</b><pre>${esc(trozo.join('\n'))}</pre></div>` }); }
   });
   const cuerpos = [portada].concat(paginarBloques(B, 900).map(p => p.join('')));
-  const pie = `Versión en prueba · Generado el ${fmtFecha(ahora)} a las ${fmtHora(ahora)} · ANEP / Ceibal · ceibal.edu.uy`;
+  const pie = `Versión en prueba · Generado el ${fmtFecha(ahora)} a las ${fmtHora(ahora)}`;
   return cuerpos.map((c, i) => `<div class="pdf-page"><div class="cabpdf"><b>Rover Iris · ${esc(nombre)}</b><span>Grupo ${esc(grupo)}</span></div>${c}<div class="pie"><span>${pie}</span><span>Página ${i + 1} de ${cuerpos.length}</span></div></div>`);
 }
 async function descargarPdf() {
