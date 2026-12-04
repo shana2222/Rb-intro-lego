@@ -43,6 +43,19 @@ p{margin:0}
 .c-ce{--c:#86CEE0;--t:#05428F}
 .c-na{--c:#F39219;--t:#1D1D1B}
 .c-gr{--c:var(--sup);--t:var(--fg)}
+.c-vi{--c:#9225A5;--t:#FFFFFF}
+.nivel{display:inline-flex;align-items:center;gap:.45em;font-weight:800;font-size:.8rem;line-height:1.2}
+.nivel i{width:.95em;height:.95em;border-radius:50%;flex:none;border:2px solid rgba(0,0,0,.25);background:#9AA3AA}
+.nivel.n-verde i{background:#30A936}.nivel.n-amarillo i{background:#FFC800}.nivel.n-violeta i{background:#9225A5}.nivel.n-rojo i{background:#E2203F}
+.desafio .estado .nivel{background:rgba(255,255,255,.92);color:#1D1D1B;padding:.25em .6em;border-radius:999px}
+.nivel-act .nivel{background:var(--sup);padding:.35em .75em;border-radius:999px}
+.escenarios{display:flex;flex-direction:column;gap:4px}.escenarios small{font-weight:700;color:var(--muted);font-size:.76rem}
+.escenarios>div{display:flex;gap:6px;flex-wrap:wrap}
+.escenarios .esc{font:inherit;font-weight:800;min-width:46px;padding:.35em .6em;border-radius:8px;border:2px solid var(--linea);background:var(--bg);color:var(--fg);cursor:pointer}
+.escenarios .esc.ok{border-color:#30A936;background:rgba(48,169,54,.12);color:#1D6B22}.escenarios .esc.no{border-color:#E2203F;background:rgba(226,32,63,.08);color:#B0122C}
+.escenarios .esc.actual{outline:3px solid var(--enlace);outline-offset:1px}
+.leyenda-nivel{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:.84rem;background:var(--sup);border-radius:8px;padding:10px 14px;margin-top:10px}
+.leyenda-nivel b{flex-basis:100%}
 .c-bl{--c:var(--bg);--t:var(--fg);outline:2px solid var(--linea);outline-offset:-2px}
 button.brick,a.brick{border:0;cursor:pointer;font-weight:800;padding:.7em 1.3em .95em;display:inline-flex;align-items:center;justify-content:center;gap:.45em;text-decoration:none;font-size:.95rem;line-height:1.2;transition:transform .08s ease-out}
 button.brick:hover{filter:brightness(1.06)}
@@ -531,7 +544,7 @@ function pintarIconos(raiz = document) { $$('[data-i]', raiz).forEach(e => { if 
 
 /* ---------- Estado y bitácora ---------- */
 const CLAVE = 'shanuki_spike_iris_v1';
-const S = { programas: {}, resultados: {}, respuestas: {}, reflexiones: {}, visitadas: [], nombre: '', grupo: '', fs: 16, tema: null, pagina: 'inicio', explorado: false, guiaVista: false, variante: {}, fallos: {}, planes: {}, convertido: {} };
+const S = { programas: {}, resultados: {}, esc: {}, respuestas: {}, reflexiones: {}, visitadas: [], nombre: '', grupo: '', fs: 16, tema: null, pagina: 'inicio', explorado: false, guiaVista: false, variante: {}, fallos: {}, planes: {}, convertido: {} };
 try { Object.assign(S, JSON.parse(localStorage.getItem(CLAVE)) || {}); } catch (e) { }
 function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch (e) { } }
 
@@ -601,7 +614,57 @@ const PESOS = [
   { ids: ['p8'], w: .10, n: 'desafío de cráteres' }, { ids: ['lg2'], w: .10, n: 'esquiva la caja' }, { ids: ['quiz'], w: .05, n: 'preguntas de comprensión' },
   { ids: ['abp1'], w: .05, n: 'prueba del módulo 1' }, { ids: ['abp2'], w: .10, n: 'prueba del módulo 2' }, { ids: ['abp3'], w: .10, n: 'prueba del módulo 3' }
 ];
-function mejor(id) { return S.resultados[id]?.mejor ?? 0; }
+function mejor(id) {
+  if (esDesafio(id)) { const e = escDe(id); if (e) { const E = nEsc(id); let t = 0; for (let k = 0; k < E; k++) t += e.m[k] || 0; return Math.round(t / E * 10) / 10; } }
+  return S.resultados[id]?.mejor ?? 0;
+}
+/* ---------- Escenarios, intentos y nivel (verde, amarillo, violeta, rojo) ----------
+   Un desafío se aprueba cuando su programa supera TODOS los escenarios (sus versiones).
+   Los intentos se cuentan hasta aprobar: menos de 10 = verde, de 10 a 15 = amarillo, más de 15 = violeta.
+   Mientras algún escenario falle, el nivel es rojo y se muestra qué mejorar. */
+const NIVEL_VERDE = 10, NIVEL_AMARILLO = 15;
+const esDesafio = id => { const A = ACT[id]; return !!(A && A.pasos && A.criterios?.length && A.tipo !== 'texto' && !A.comp); };
+const nEsc = id => ACT[id]?.variantes?.length || 1;
+function escDe(id) {
+  if (!S.esc || typeof S.esc !== 'object') S.esc = {};
+  let e = S.esc[id];
+  if (!e) { const r = S.resultados[id]; if (!r) return null; e = S.esc[id] = { m: { [r.vi || 0]: r.mejor }, n: r.evals || 1, fin: null }; if (escTodos(id, e)) e.fin = e.n; }
+  return e;
+}
+function escTodos(id, e) { for (let k = 0; k < nEsc(id); k++) if (!((e.m[k] || 0) >= 10)) return false; return true; }
+function anotarEscenario(id, tot) {
+  if (!esDesafio(id)) return;
+  const e = escDe(id) || (S.esc[id] = { m: {}, n: 0, fin: null }), vi = S.variante?.[id] || 0;
+  e.n++; e.m[vi] = Math.max(e.m[vi] ?? 0, tot);
+  if (e.fin === null && escTodos(id, e)) e.fin = e.n;
+}
+function nivel(id) {
+  if (!esDesafio(id)) { const r = S.resultados[id]; return r ? (r.mejor >= 10 ? 'verde' : 'rojo') : 'gris'; }
+  const e = escDe(id); if (!e) return 'gris';
+  if (e.fin === null) return 'rojo';
+  return e.fin < NIVEL_VERDE ? 'verde' : e.fin <= NIVEL_AMARILLO ? 'amarillo' : 'violeta';
+}
+const NIVELES_TXT = { gris: 'Sin empezar', rojo: 'Rojo · falta superar escenarios', verde: 'Verde', amarillo: 'Amarillo', violeta: 'Violeta' };
+const COLOR_NIVEL_PDF = { gris: '#9AA3AA', rojo: '#E2203F', verde: '#30A936', amarillo: '#E0A800', violeta: '#9225A5' };
+const NIVEL_CLASE = { gris: 'c-gr', rojo: 'c-ro', verde: 'c-ve', amarillo: 'c-am', violeta: 'c-vi' };
+const intentosDe = id => { const e = escDe(id); return e ? (e.fin ?? e.n) : 0; };
+function textoNivel(id) {
+  const nv = nivel(id), e = escDe(id); if (!e) return 'Sin empezar';
+  const E = nEsc(id), ok = Array.from({ length: E }, (_, k) => (e.m[k] || 0) >= 10).filter(Boolean).length;
+  if (nv === 'rojo') return `Rojo · ${E > 1 ? `${ok} de ${E} escenarios · ` : ''}${e.n} ${e.n === 1 ? 'intento' : 'intentos'}`;
+  return `${NIVELES_TXT[nv]} · ${E > 1 ? `${E} escenarios · ` : ''}${e.fin} ${e.fin === 1 ? 'intento' : 'intentos'}`;
+}
+const capsulaNivel = id => `<span class="nivel n-${nivel(id)}" title="${esc(NIVELES_TXT[nivel(id)])}"><i aria-hidden="true"></i>${esc(textoNivel(id))}</span>`;
+function htmlEscenarios(id) {
+  const E = nEsc(id); if (E < 2) return '';
+  const e = escDe(id), vi = S.variante?.[id] || 0;
+  return `<div class="escenarios" role="group" aria-label="Escenarios del desafío"><small>Escenarios: hay que superarlos todos</small><div>${Array.from({ length: E }, (_, k) => { const m = e?.m[k], est = m === undefined ? '' : m >= 10 ? 'ok' : 'no';
+    return `<button type="button" class="esc ${est} ${k === vi ? 'actual' : ''}" data-esc="${k}" aria-pressed="${k === vi}" aria-label="Escenario ${k + 1}${est === 'ok' ? ', superado' : est === 'no' ? ', con errores' : ', sin probar'}">${est === 'ok' ? '✔' : est === 'no' ? '✘' : ''} ${k + 1}</button>`; }).join('')}</div></div>`;
+}
+const LEYENDA_NIVEL = `<div class="leyenda-nivel"><b>¿Cómo se califica cada desafío?</b> Tu programa tiene que funcionar en todos los escenarios. Según los intentos que uses hasta lograrlo:
+  <span class="nivel n-verde"><i></i>Verde: menos de ${NIVEL_VERDE}</span><span class="nivel n-amarillo"><i></i>Amarillo: de ${NIVEL_VERDE} a ${NIVEL_AMARILLO}</span><span class="nivel n-violeta"><i></i>Violeta: más de ${NIVEL_AMARILLO}</span><span class="nivel n-rojo"><i></i>Rojo: algún escenario todavía falla</span></div>`;
+function siguienteEscenario(id) { const e = escDe(id), E = nEsc(id), vi = S.variante?.[id] || 0; for (let d = 1; d < E; d++) { const k = (vi + d) % E; if (!((e?.m[k] || 0) >= 10)) return k; } return null; }
+
 function notaFinal() { return Math.round(PESOS.reduce((a, p) => a + p.w * p.ids.reduce((s, id) => s + mejor(id), 0) / p.ids.length, 0) * 10) / 10; }
 
 /* ---------- Física ---------- */
@@ -989,7 +1052,7 @@ function guardarResultado(id, cs, evidencia) {
   const tot = sumar(cs); const prev = S.resultados[id];
   const r = { total: tot, criterios: cs, evals: (prev?.evals || 0) + 1, primera: prev ? prev.primera : tot, mejor: Math.max(prev?.mejor ?? -1, tot),
     critMejor: (!prev || tot >= prev.mejor) ? cs : prev.critMejor, evidencia: evidencia ?? prev?.evidencia ?? '', vi: S.variante?.[id] || 0, t: Date.now() };
-  S.resultados[id] = r; guardar();
+  anotarEscenario(id, tot); S.resultados[id] = r; guardar();
   registrar(id, 'evaluar', fmt(tot) + '/10');
   if (tot >= 10 && !(prev && prev.mejor >= 10)) registrar(id, 'completa');
   pintarPasos();
@@ -1078,8 +1141,9 @@ function tarjetaSituacion(a) {
 }
 const RUTA_PPP = '<div class="ruta"><span class="capsula">1 · Planifica</span>→<span class="capsula osc">2 · Programa</span>→<span class="capsula ok">3 · Prueba</span></div>';
 function estadoAct(id) {
+  if (esDesafio(id)) return capsulaNivel(id);
   if (id === 'libre') return S.explorado ? '✔ Explorado' : 'Sin empezar';
-  const r = S.resultados[id]; return r ? (r.mejor >= 10 ? '✔ Completo · 10/10' : `Mejor puntaje: ${fmt(r.mejor)}/10`) : 'Sin empezar';
+  const r = S.resultados[id]; return esc(r ? (r.mejor >= 10 ? '✔ Completo · 10/10' : `Mejor puntaje: ${fmt(r.mejor)}/10`) : 'Sin empezar');
 }
 function desafios(pid) {
   const p = PAGINAS.find(x => x.id === pid); const colores = ['c-am', 'c-az', 'c-ro'];
@@ -1087,7 +1151,7 @@ function desafios(pid) {
     const hecho = a === 'libre' ? S.explorado : mejor(a) >= 10;
     return `<div class="brick desafio ${colores[k % 3]}"><small>${ACT[a].prueba ? 'Prueba del módulo ' + ACT[a].prueba : p.acts.length > 1 ? 'Desafío ' + (k + 1) : 'Desafío'}</small><b>${esc(actV(a).titulo)}</b><span>${esc(actV(a).objetivo)}</span><span class="estado">${estadoAct(a)}</span>
       <button class="brick ${hecho ? 'c-bl' : 'c-ve'} chico" onclick="irA('${pid}','${a}')"><span class="ico" data-i="play"></span> ${hecho ? 'Volver a jugar' : S.resultados[a] ? 'Seguir' : 'Empezar'}</button></div>`;
-  }).join('')}</div>`;
+  }).join('')}</div>${p.acts.some(esDesafio) ? LEYENDA_NIVEL : ''}`;
 }
 
 /* ---------- Inicio ---------- */
@@ -1921,13 +1985,16 @@ function terminar() {
   const nv = ACT[id].variantes?.length || 0;
   const plan = A.planPrimero && S.planes[id]?.length ? textoPlan(S.planes[id]) : '';
   const evid = run.desdePlan ? `Probado desde el plan:\n${plan}` : (plan ? `Plan usado:\n${plan}\n\nPrograma:\n` : '') + run.texto;
-  const r = guardarResultado(id, cs, (nv ? `Versión ${(S.variante[id] || 0) + 1} de ${nv}\n` : '') + evid);
+  const r = guardarResultado(id, cs, (nv ? `Escenario ${(S.variante[id] || 0) + 1} de ${nv}\n` : '') + evid);
   if (nv) { S.fallos[id] = r.total >= 10 ? 0 : (S.fallos[id] || 0) + 1; guardar(); }
   pintarConsigna(id, cs);
   if (run.timeout) mostrarResultado('no', '¡Oh no!', MSG_TIMEOUT, r.total);
-  else if (r.total >= 10) mostrarResultado('ok', '¡Bien hecho!', 'Cumpliste todos los criterios.', r.total, siguienteDe(id));
+  else if (r.total >= 10) { const sk = siguienteEscenario(id);
+    if (sk !== null) mostrarResultado('ok', `¡Escenario ${(S.variante[id] || 0) + 1} superado!`, `Te falta el escenario ${sk + 1}${nEsc(id) - Object.values(escDe(id).m).filter(x => x >= 10).length > 1 ? ' y otros más' : ''}. El desafío se aprueba cuando tu programa funciona en todos. Intentos: ${escDe(id).n}.`, r.total, { txt: `Ir al escenario ${sk + 1}`, fn: () => irEscenario(id, sk) });
+    else mostrarResultado('ok', '¡Bien hecho!', `${nEsc(id) > 1 ? `Superaste los ${nEsc(id)} escenarios. ` : 'Cumpliste todos los criterios. '}Nivel: ${textoNivel(id)}.`, r.total, siguienteDe(id)); }
   else if (run.choque) mostrarResultado('no', '¡Oh no!', run.choque === 'crater' ? 'El rover cayó en un cráter. Mira en qué tramo pasó.' : run.choque === 'obstaculo' ? 'El robot chocó con la caja.' : 'El robot se salió de la mesa. Revisa las distancias.', r.total);
-  else mostrarResultado('', 'Casi…', 'Mira a la izquierda qué criterios tienen ✘.', r.total);
+  else { const mal = cs.filter(c => !c.ok).slice(0, 2).map(c => c.nota || c.texto).filter(Boolean);
+    mostrarResultado('no', `Escenario ${(S.variante[id] || 0) + 1}: todavía no`, `${mal.length ? 'Para mejorar: ' + mal.join(' · ') : 'Mira a la izquierda qué criterios tienen ✘.'}`, r.total); }
 }
 function mostrarResultado(tipo, titulo, txt, pts, sig) {
   cerrarResultado();
@@ -2047,12 +2114,12 @@ function mostrarGuia() {
 }
 function pintarConsigna(id, ultimos) {
   const A = actV(id); const r = S.resultados[id]; const p = PAGINAS.find(x => x.acts.includes(id)); const m = moduloDe(p.id);
-  const nv = ACT[id].variantes?.length || 0, vi = S.variante[id] || 0; const trabado = nv > 0 && (S.fallos[id] || 0) >= 3;
+  const nv = ACT[id].variantes?.length || 0, vi = S.variante[id] || 0; const trabado = false;
   const res = ultimos || (r && (r.vi || 0) === vi ? r.criterios : null); const total = res ? sumar(res) : null;
   const k = p.acts.indexOf(id);
   $('#consigna').innerHTML = `
     <button class="btn-txt" id="b-volver" style="align-self:flex-start;text-decoration:none"><span class="ico" data-i="atras"></span> Volver a «${esc(p.t)}»</button>
-    <div class="estado-act"><span class="capsula osc">${A.prueba ? `Prueba del módulo ${A.prueba}` : p.acts.length > 1 ? `Desafío ${k + 1} de ${p.acts.length}` : 'Desafío'}</span>${nv ? `<span class="capsula gris">Versión ${vi + 1} de ${nv}</span>` : ''}${A.criterios.length ? `<span class="capsula ${total === null ? 'gris' : total >= 10 ? 'ok' : ''}" id="total-act">${total === null ? 'Sin intentos' : fmt(total) + ' / 10'}</span>` : (S.explorado ? '<span class="capsula ok">✔ Explorado</span>' : '')}</div>
+    <div class="estado-act"><span class="capsula osc">${A.prueba ? `Prueba del módulo ${A.prueba}` : p.acts.length > 1 ? `Desafío ${k + 1} de ${p.acts.length}` : 'Desafío'}</span>${nv ? `<span class="capsula gris">Escenario ${vi + 1} de ${nv}</span>` : ''}${A.criterios.length ? `<span class="capsula ${total === null ? 'gris' : total >= 10 ? 'ok' : ''}" id="total-act">${total === null ? 'Sin intentos' : fmt(total) + ' / 10'}</span>` : (S.explorado ? '<span class="capsula ok">✔ Explorado</span>' : '')}</div>
     <h2>${esc(A.titulo)}</h2>
     ${A.situacion ? tarjetaSituacion(A) : `<div class="brick c-am objetivo"><small>Objetivo</small><b>${esc(A.objetivo)}</b></div>`}
     ${A.planPrimero || A.prueba ? '<p class="ruta-txt">1 · Planifica → 2 · Programa → 3 · Prueba</p>' : ''}
@@ -2062,6 +2129,8 @@ function pintarConsigna(id, ultimos) {
     <details class="mas" ${trabado ? 'open' : ''}><summary>¿Necesitas ayuda?</summary><div class="dentro"><div class="analiza"><b>Piensa:</b> ${esc(A.analiza)}</div><div class="pista"><b>Pista:</b> ${esc(A.pista)}</div></div></details>
     <button class="btn-txt" id="b-inicial" style="align-self:flex-start">Volver al programa inicial</button>`;
   pintarIconos($('#consigna'));
+  if (esDesafio(id)) $('#consigna h2').insertAdjacentHTML('afterend', `<div class="nivel-act">${capsulaNivel(id)}</div>${htmlEscenarios(id)}`);
+  $$('#consigna [data-esc]').forEach(b => b.onclick = () => irEscenario(id, Number(b.dataset.esc)));
   $('#b-volver').onclick = () => irA(p.id);
   if (trabado) $('#b-variante').onclick = () => cambiarVariante(id);
   const bi = $('#b-inicial');
@@ -2071,13 +2140,17 @@ function pintarConsigna(id, ultimos) {
   };
 }
 /* Otra versión del desafío: misma dificultad, otro campo. El programa del estudiante queda como está. */
+function irEscenario(id, k) {
+  if ((S.variante[id] || 0) === k) return;
+  S.variante[id] = (k + nEsc(id) - 1) % nEsc(id); cambiarVariante(id);
+}
 function cambiarVariante(id) {
   const n = ACT[id].variantes.length; detener(); cerrarResultado();
   S.variante[id] = ((S.variante[id] || 0) + 1) % n; S.fallos[id] = 0; guardar();
   registrar(id, 'variante', `versión ${S.variante[id] + 1}`);
   pintarConsigna(id);
   if (renderer) { prepararCampo(actV(id).campo); robotAlInicio(); requestAnimationFrame(() => { redimensionar(); fijarCamara(camModo); }); }
-  toast(`Versión ${S.variante[id] + 1} de ${n}. Tu programa sigue igual.`);
+  toast(`Escenario ${S.variante[id] + 1} de ${n}. Tu programa sigue igual: ajústalo a este escenario.`);
 }
 
 /* ---------- Reporte ---------- */
@@ -2103,8 +2176,8 @@ function abrirReporte() {
     <div class="fila"><label>Nombre<input id="in-nombre" value="${esc(S.nombre)}" autocomplete="name"></label><label>Grupo<input id="in-grupo" value="${esc(S.grupo)}"></label><button class="brick c-am" id="b-pdf"><span class="ico" data-i="reporte"></span> Descargar PDF para CREA</button></div>
     <p class="nota-chica" id="msg-pdf" aria-live="polite"></p>
     <div class="tarjetas"><div class="brick c-az"><div class="cifra">${fmt(notaFinal())}</div><small>nota sobre 10</small></div><div class="brick c-am"><div class="cifra">${ok}/${EVALUABLES.length}</div><small>actividades completas</small></div><div class="brick c-ro"><div class="cifra">${ev}</div><small>evaluaciones</small></div><div class="brick c-ve"><div class="cifra">${fmtDuracion(tt)}</div><small>tiempo dedicado</small></div></div>
-    <details class="mas" open><summary>Puntaje por actividad</summary><div class="dentro"><div class="envoltura-tabla"><table class="tabla"><thead><tr><th>Actividad</th><th>Mejor</th><th>Primera</th><th>Intentos</th><th>Peso</th></tr></thead><tbody>
-      ${PESOS.flatMap(p => p.ids.map(id => `<tr><td>${esc(NOMBRE[id])}</td><td>${S.resultados[id] ? fmt(mejor(id)) : '—'}</td><td>${S.resultados[id] ? fmt(S.resultados[id].primera) : '—'}</td><td>${S.resultados[id]?.evals || 0}</td><td>${Math.round(p.w * 100 / p.ids.length * 10) / 10} %</td></tr>`)).join('')}</tbody></table></div></div></details>
+    <details class="mas" open><summary>Puntaje por actividad</summary><div class="dentro"><div class="envoltura-tabla"><table class="tabla"><thead><tr><th>Actividad</th><th>Nivel</th><th>Nota</th><th>Primera</th><th>Intentos</th><th>Peso</th></tr></thead><tbody>
+      ${PESOS.flatMap(p => p.ids.map(id => `<tr><td>${esc(NOMBRE[id])}</td><td>${S.resultados[id] ? capsulaNivel(id) : '—'}</td><td>${S.resultados[id] ? fmt(mejor(id)) : '—'}</td><td>${S.resultados[id] ? fmt(S.resultados[id].primera) : '—'}</td><td>${esDesafio(id) ? intentosDe(id) : S.resultados[id]?.evals || 0}</td><td>${Math.round(p.w * 100 / p.ids.length * 10) / 10} %</td></tr>`)).join('')}</tbody></table></div></div></details>
     <details class="mas"><summary>Detalle por criterio</summary><div class="dentro">
     ${EVALUABLES.map(id => { const r = S.resultados[id]; return `<div class="criterios"><div class="cab"><b>${esc(NOMBRE[id])}</b><span class="capsula ${r ? (r.mejor >= 10 ? 'ok' : 'osc') : 'gris'}">${r ? fmt(r.mejor) : '—'} / 10</span></div>${r ? htmlCriterios(r.critMejor.map(c => [c.texto, c.max]), r.critMejor) : '<p class="nota-chica">Sin evaluar todavía.</p>'}</div>`; }).join('')}</div></details>
     <details class="mas"><summary>Tiempos por actividad</summary><div class="dentro">${htmlTablaTiempos(filas)}<p class="nota-chica">${NOTA_TIEMPOS}</p></div></details>
@@ -2122,7 +2195,7 @@ function abrirReporte() {
   br.onclick = () => {
     if (!br.dataset.confirmar) { br.dataset.confirmar = 1; br.textContent = '¿Borrar todo el progreso? Pulsa otra vez para confirmar'; return; }
     bitacora = []; try { localStorage.removeItem(CLAVE_BITACORA); } catch (e) { }
-    Object.assign(S, { programas: {}, resultados: {}, respuestas: {}, reflexiones: {}, visitadas: [], explorado: false, guiaVista: false, variante: {}, fallos: {}, planes: {}, convertido: {} }); guardar();
+    Object.assign(S, { programas: {}, resultados: {}, esc: {}, respuestas: {}, reflexiones: {}, visitadas: [], explorado: false, guiaVista: false, variante: {}, fallos: {}, planes: {}, convertido: {} }); guardar();
     registrar('—', 'sesion'); cerrar(); irA('inicio'); toast('Registro y progreso reiniciados.');
   };
   $('#in-nombre').focus();
@@ -2141,8 +2214,8 @@ function armarPaginasPdf() {
     <div style="display:flex;gap:10px;margin:16px 0"><div style="background:#05428F;color:#fff;padding:14px 18px;flex:1;border-radius:6px"><div style="font-size:34px;font-weight:800">${fmt(notaFinal())}</div>nota sobre 10</div>
       <div style="background:#FFC800;color:#1D1D1B;padding:14px 18px;flex:1;border-radius:6px"><div style="font-size:34px;font-weight:800">${EVALUABLES.filter(id => mejor(id) >= 10).length}/${EVALUABLES.length}</div>actividades completas</div>
       <div style="background:#E2203F;color:#fff;padding:14px 18px;flex:1;border-radius:6px"><div style="font-size:34px;font-weight:800">${fmtDuracion(tt)}</div>tiempo dedicado</div></div>
-    <h2>Puntaje por actividad</h2><div class="fila-pdf th" style="${col}"><span>Actividad</span><span>Mejor</span><span>Primera</span><span>Intentos</span><span>Tiempo</span></div>
-    ${EVALUABLES.map(id => { const r = S.resultados[id]; return `<div class="fila-pdf" style="${col}"><span>${esc(NOMBRE[id])}</span><span><b>${r ? fmt(r.mejor) : '—'}</b></span><span>${r ? fmt(r.primera) : '—'}</span><span>${r?.evals || 0}</span><span>${fmtDuracion(tiempoDedicado(id))}</span></div>`; }).join('')}
+    <h2>Puntaje por actividad</h2><div class="fila-pdf th" style="${col}"><span>Actividad</span><span>Nivel</span><span>Nota</span><span>Intentos</span><span>Tiempo</span></div>
+    ${EVALUABLES.map(id => { const r = S.resultados[id]; return `<div class="fila-pdf" style="${col}"><span>${esc(NOMBRE[id])}</span><span>${r ? `<b style="color:${COLOR_NIVEL_PDF[nivel(id)]}">●</b> ${esc(NIVELES_TXT[nivel(id)].split(' ·')[0])}` : '—'}</span><span><b>${r ? fmt(mejor(id)) : '—'}</b></span><span>${esDesafio(id) ? intentosDe(id) : r?.evals || 0}</span><span>${fmtDuracion(tiempoDedicado(id))}</span></div>`; }).join('')}
     <p style="font-size:10.5px;color:#56616B;margin-top:14px">La nota pondera: ${PESOS.map(p => `${p.n} ${Math.round(p.w * 100)} %`).join(', ')}. Se usa el mejor intento de cada actividad. El puntaje es orientativo y se calcula por criterio.</p>`;
   const B = [];
   B.push({ h: 40, html: '<h2>Detalle por criterio (mejor intento)</h2>' });
